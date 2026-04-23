@@ -22,6 +22,30 @@ class Game {
         this.initScene();
         this.initCamera();
         
+        // 添加测试对象（简化版）
+        const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+        this.scene.add(ambient);
+        
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(10, 20, 10);
+        this.scene.add(light);
+        
+        const floor = new THREE.Mesh(
+            new THREE.PlaneGeometry(20, 20),
+            new THREE.MeshStandardMaterial({ color: 0x6B5D4A })
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(0, 0, 0);
+        this.scene.add(floor);
+        
+        const cube = new THREE.Mesh(
+            new THREE.BoxGeometry(4, 4, 4),
+            new THREE.MeshStandardMaterial({ color: 0xC4A747 })
+        );
+        cube.position.set(0, 2, 0);
+        this.scene.add(cube);
+        this.testCube = cube;
+        
         // 系统初始化
         this.levelGenerator = new LevelGenerator(this);
         this.sanitySystem = new SanitySystem(this);
@@ -39,6 +63,13 @@ class Game {
     
     initRenderer() {
         this.canvas = document.getElementById('game-canvas');
+        if (!this.canvas) {
+            console.error('Canvas not found!');
+            // 创建新 canvas
+            this.canvas = document.createElement('canvas');
+            this.canvas.id = 'game-canvas';
+            document.body.appendChild(this.canvas);
+        }
         this.renderer = new THREE.WebGLRenderer({ 
             canvas: this.canvas, 
             antialias: true,
@@ -46,6 +77,7 @@ class Game {
         });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setClearColor(0x1a1810, 1);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -68,24 +100,31 @@ class Game {
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x1a1810);
         this.scene.fog = new THREE.FogExp2(0x1a1810, 0.015);
+        
+        // 调试：添加一个大的绿色背景平面，确保能看到
+        const bgGeo = new THREE.PlaneGeometry(100, 100);
+        const bgMat = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+        const bgPlane = new THREE.Mesh(bgGeo, bgMat);
+        bgPlane.position.set(75, 0, 75);
+        bgPlane.rotation.x = -Math.PI / 2;
+        this.scene.add(bgPlane);
     }
     
     initCamera() {
-        // 等距视角：正交投影，-35.264°/45° 旋转
-        this.cameraSize = 10; // 正交尺寸的一半 = 20m / 2
+        // 等距视角：正交投影
+        this.cameraSize = 10;
         this.camera = new THREE.OrthographicCamera(
             -this.cameraSize, this.cameraSize,
             this.cameraSize, -this.cameraSize,
-            0.1, 200
+            0.1, 100
         );
-        // 等距相机偏移：从玩家位置偏移到等距观察点
-        // 标准等距：Y向上，XZ平面45度旋转
-        const dist = 16; // 观察距离
-        this.cameraOffset = new THREE.Vector3(
-            dist * Math.cos(Math.PI / 4) * Math.cos(Math.atan(Math.sqrt(2) / 2)),
-            dist * Math.sin(Math.atan(Math.sqrt(2) / 2)),
-            dist * Math.sin(Math.PI / 4) * Math.cos(Math.atan(Math.sqrt(2) / 2))
-        );
+        
+        // 相机偏移量（等距视角）
+        this.cameraOffset = new THREE.Vector3(20, 20, 20);
+        
+        // 初始相机位置
+        this.camera.position.copy(this.cameraOffset);
+        this.camera.lookAt(0, 0, 0);
     }
     
     setupStartScreen() {
@@ -123,23 +162,29 @@ class Game {
     animate() {
         requestAnimationFrame(() => this.animate());
         
-        if (!this.isRunning) return;
+        // 游戏运行时更新所有系统
+        if (this.isRunning) {
+            const delta = Math.min(this.clock.getDelta(), 0.05);
+            
+            // 更新系统
+            if (this.playerController) this.playerController.update(delta);
+            if (this.sanitySystem) this.sanitySystem.update(delta);
+            if (this.entitySystem) this.entitySystem.update(delta);
+            if (this.atmosphereSystem) this.atmosphereSystem.update(delta);
+            if (this.interactionSystem) this.interactionSystem.update(delta);
+            if (this.narrativeSystem) this.narrativeSystem.update(delta);
+            if (this.hud) this.hud.update(delta);
+            
+            // 相机跟随
+            this.updateCamera();
+        }
         
-        const delta = Math.min(this.clock.getDelta(), 0.05); // 限制最大帧间隔
+        // 旋转测试立方体
+        if (this.testCube) {
+            this.testCube.rotation.y += 0.01;
+        }
         
-        // 更新系统
-        this.playerController.update(delta);
-        this.sanitySystem.update(delta);
-        this.entitySystem.update(delta);
-        this.atmosphereSystem.update(delta);
-        this.interactionSystem.update(delta);
-        this.narrativeSystem.update(delta);
-        this.hud.update(delta);
-        
-        // 相机跟随
-        this.updateCamera();
-        
-        // 渲染
+        // 始终渲染（开始画面时也能看到场景）
         this.renderer.render(this.scene, this.camera);
     }
     
@@ -166,5 +211,11 @@ class Game {
 
 // 启动
 window.addEventListener('DOMContentLoaded', () => {
-    window.game = new Game();
+    console.log('DOM loaded, starting game...');
+    try {
+        window.game = new Game();
+        console.log('Game started successfully');
+    } catch (e) {
+        console.error('Game failed to start:', e);
+    }
 });
