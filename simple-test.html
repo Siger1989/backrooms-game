@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Simple Test</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; }
+        #info { position: absolute; top: 10px; left: 0; right: 0; color: #fff; text-align: center; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <div id="info">Loading...</div>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        }
+    }
+    </script>
+    <script type="module">
+        try {
+            import * as THREE from 'three';
+            
+            // 场景
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x222222);
+            
+            // 相机
+            const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
+            camera.position.set(20, 20, 20);
+            camera.lookAt(0, 0, 0);
+            
+            // 渲染器
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x222222);
+            document.body.appendChild(renderer.domElement);
+            
+            // 灯光
+            const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambient);
+            const light = new THREE.DirectionalLight(0xffffff, 1);
+            light.position.set(10, 20, 10);
+            scene.add(light);
+            
+            // 地面
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(20, 20),
+                new THREE.MeshStandardMaterial({ color: 0x6B5D4A })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+            
+            // 立方体
+            const cube = new THREE.Mesh(
+                new THREE.BoxGeometry(4, 4, 4),
+                new THREE.MeshStandardMaterial({ color: 0xC4A747 })
+            );
+            cube.position.y = 2;
+            scene.add(cube);
+            
+            // 渲染
+            document.getElementById('info').textContent = 'Loaded - you should see a yellow cube on brown ground';
+            
+            function animate() {
+                requestAnimationFrame(animate);
+                cube.rotation.y += 0.01;
+                renderer.render(scene, camera);
+            }
+            animate();
+            
+        } catch (e) {
+            document.getElementById('info').textContent = 'Error: ' + e.message;
+            console.error(e);
+        }
+    </script>
+</body>
+</html>

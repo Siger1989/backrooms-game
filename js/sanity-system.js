@@ -169,9 +169,11 @@ export class SanitySystem {
     }
     
     playHallucination() {
+        try {
         // 播放不存在的脚步声
         try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const ctx = this.game.getAudioContext();
+            if (!ctx) return;
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.connect(gain);

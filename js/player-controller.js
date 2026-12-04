@@ -1,7 +1,3 @@
-// ============================================================
-// 后室 Level 0 — 玩家控制器
-// 等距视角移动 + 奔跑 + 蹲下 + 交互
-// ============================================================
 import * as THREE from 'three';
 
 export class PlayerController {
@@ -11,78 +7,163 @@ export class PlayerController {
         this.position = new THREE.Vector3();
         this.velocity = new THREE.Vector3();
         this.direction = new THREE.Vector3();
-        
-        // 移动参数
+
         this.walkSpeed = 3.5;
         this.runSpeed = 6.3;
         this.crouchSpeed = 1.5;
         this.currentSpeed = this.walkSpeed;
-        
-        // 状态
+
         this.isRunning = false;
         this.isCrouching = false;
         this.isMoving = false;
         this.stamina = 100;
         this.maxStamina = 100;
-        
-        // 输入
+
         this.inputVector = new THREE.Vector2();
         this.keys = {};
         this.interactPressed = false;
         this.flashlightOn = false;
         this.hasFlashlight = false;
-        this.battery = 300; // 5分钟
+        this.battery = 300;
         this.maxBattery = 300;
-        
-        // 手电筒
+
         this.flashlight = null;
         this.flashlightCone = null;
-        
-        // 碰撞
+        this.fillLight = null;
+        this.visualRoot = null;
+        this.torso = null;
+        this.leftArm = null;
+        this.rightArm = null;
+        this.leftLeg = null;
+        this.rightLeg = null;
+        this.shadowMesh = null;
+        this.walkCycle = 0;
+
         this.collisionRadius = 0.3;
         this.raycaster = new THREE.Raycaster();
-        
-        // 脚步声
+
         this.footstepTimer = 0;
-        this.footstepInterval = 0.5; // 步行间隔
+        this.footstepInterval = 0.5;
     }
-    
+
     spawn(spawnPoint) {
         this.position.copy(spawnPoint);
         this.createPlayerMesh();
         this.createFlashlight();
         this.setupInput();
     }
-    
+
     createPlayerMesh() {
-        // 简单的人形：胶囊体
-        const bodyGeo = new THREE.CapsuleGeometry(0.25, 1.0, 4, 8);
-        const bodyMat = new THREE.MeshStandardMaterial({
-            color: 0x4a4a4a,
-            roughness: 0.8
-        });
-        this.playerMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        this.playerMesh = new THREE.Group();
         this.playerMesh.position.copy(this.position);
-        this.playerMesh.position.y = 0.75;
-        this.playerMesh.castShadow = true;
         this.game.scene.add(this.playerMesh);
-        
-        // 方向指示器（小三角）
-        const arrowGeo = new THREE.ConeGeometry(0.12, 0.2, 3);
-        arrowGeo.rotateX(Math.PI / 2);
-        const arrowMat = new THREE.MeshBasicMaterial({ color: 0xC4A747 });
-        this.directionArrow = new THREE.Mesh(arrowGeo, arrowMat);
-        this.directionArrow.position.y = 1.8;
-        this.playerMesh.add(this.directionArrow);
+
+        const coatMat = new THREE.MeshStandardMaterial({
+            color: 0x171717,
+            roughness: 0.9,
+            metalness: 0.02
+        });
+        const clothMat = new THREE.MeshStandardMaterial({
+            color: 0x262626,
+            roughness: 0.86,
+            metalness: 0.02
+        });
+        const shadowMat = new THREE.MeshBasicMaterial({
+            color: 0x050505,
+            transparent: true,
+            opacity: 0.38,
+            depthTest: false,
+            depthWrite: false
+        });
+
+        this.visualRoot = new THREE.Group();
+        this.playerMesh.add(this.visualRoot);
+
+        const hips = new THREE.Mesh(
+            new THREE.SphereGeometry(0.17, 14, 14),
+            clothMat
+        );
+        hips.scale.set(1.15, 0.82, 1.05);
+        hips.position.y = 0.58;
+        this.visualRoot.add(hips);
+
+        this.torso = new THREE.Mesh(
+            new THREE.CapsuleGeometry(0.18, 0.72, 4, 8),
+            coatMat
+        );
+        this.torso.position.y = 1.02;
+        this.visualRoot.add(this.torso);
+
+        const shoulders = new THREE.Mesh(
+            new THREE.BoxGeometry(0.5, 0.14, 0.2),
+            clothMat
+        );
+        shoulders.position.y = 1.24;
+        this.visualRoot.add(shoulders);
+
+        const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.17, 16, 16),
+            new THREE.MeshStandardMaterial({
+                color: 0x222222,
+                roughness: 0.72,
+                metalness: 0.02
+            })
+        );
+        head.position.y = 1.62;
+        this.visualRoot.add(head);
+
+        const backpack = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.34, 0.12),
+            new THREE.MeshStandardMaterial({
+                color: 0x101010,
+                roughness: 0.95
+            })
+        );
+        backpack.position.set(0, 1.02, 0.16);
+        this.visualRoot.add(backpack);
+
+        const armGeometry = new THREE.CapsuleGeometry(0.07, 0.52, 4, 6);
+        this.leftArm = new THREE.Mesh(armGeometry, clothMat);
+        this.leftArm.position.set(-0.28, 1.04, 0);
+        this.leftArm.rotation.z = 0.08;
+        this.visualRoot.add(this.leftArm);
+
+        this.rightArm = new THREE.Mesh(armGeometry, clothMat);
+        this.rightArm.position.set(0.28, 1.04, 0);
+        this.rightArm.rotation.z = -0.08;
+        this.visualRoot.add(this.rightArm);
+
+        const legGeometry = new THREE.CapsuleGeometry(0.085, 0.62, 4, 6);
+        this.leftLeg = new THREE.Mesh(legGeometry, coatMat);
+        this.leftLeg.position.set(-0.12, 0.34, 0);
+        this.visualRoot.add(this.leftLeg);
+
+        this.rightLeg = new THREE.Mesh(legGeometry, coatMat);
+        this.rightLeg.position.set(0.12, 0.34, 0);
+        this.visualRoot.add(this.rightLeg);
+
+        this.shadowMesh = new THREE.Mesh(
+            new THREE.CircleGeometry(0.26, 24),
+            shadowMat
+        );
+        this.shadowMesh.rotation.x = -Math.PI / 2;
+        this.shadowMesh.scale.set(1.42, 0.82, 1);
+        this.shadowMesh.position.y = 0.02;
+        this.shadowMesh.renderOrder = 90;
+        this.playerMesh.add(this.shadowMesh);
     }
-    
+
     createFlashlight() {
         this.flashlight = new THREE.SpotLight(0xFFF8E1, 3, 12, Math.PI / 8, 0.5, 2);
         this.flashlight.visible = false;
         this.game.scene.add(this.flashlight);
         this.game.scene.add(this.flashlight.target);
+
+        this.fillLight = new THREE.PointLight(0xEFE6CB, 0.32, 4.8, 2);
+        this.fillLight.position.set(this.position.x, 1.9, this.position.z);
+        this.game.scene.add(this.fillLight);
     }
-    
+
     setupInput() {
         window.addEventListener('keydown', (e) => {
             this.keys[e.code] = true;
@@ -94,35 +175,31 @@ export class PlayerController {
                 this.game.hud.toggleNotebook();
             }
         });
-        
+
         window.addEventListener('keyup', (e) => {
             this.keys[e.code] = false;
         });
     }
-    
+
     update(delta) {
         if (!this.playerMesh) return;
-        
-        // 输入处理
+
         this.inputVector.set(0, 0);
         if (this.keys['KeyW'] || this.keys['ArrowUp']) this.inputVector.y += 1;
         if (this.keys['KeyS'] || this.keys['ArrowDown']) this.inputVector.y -= 1;
         if (this.keys['KeyA'] || this.keys['ArrowLeft']) this.inputVector.x -= 1;
         if (this.keys['KeyD'] || this.keys['ArrowRight']) this.inputVector.x += 1;
-        
-        // 移动端输入
+
         if (this.game.mobileControls && this.game.mobileControls.inputVector) {
             this.inputVector.add(this.game.mobileControls.inputVector);
         }
-        
-        // 归一化
+
         if (this.inputVector.length() > 1) this.inputVector.normalize();
-        
-        // 奔跑
-        this.isRunning = (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.game.mobileControls?.isRunning) 
-                          && this.stamina > 0 && this.inputVector.length() > 0;
-        
-        // 速度计算
+
+        this.isRunning = (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.game.mobileControls?.isRunning)
+            && this.stamina > 0
+            && this.inputVector.length() > 0;
+
         if (this.isCrouching) {
             this.currentSpeed = this.crouchSpeed;
         } else if (this.isRunning) {
@@ -131,76 +208,75 @@ export class PlayerController {
         } else {
             this.currentSpeed = this.walkSpeed;
         }
-        
-        // 体力恢复
+
         if (!this.isRunning) {
             const recoverRate = this.inputVector.length() > 0 ? 5 : 8;
             this.stamina = Math.min(this.maxStamina, this.stamina + recoverRate * delta);
         }
-        
-        // 体力耗尽
+
         if (this.stamina <= 0) {
             this.isRunning = false;
-            this.currentSpeed = this.walkSpeed * 0.7; // 疲惫减速
+            this.currentSpeed = this.walkSpeed * 0.7;
         }
-        
-        // 移动方向（相对屏幕方向）
+
         const moveDir = new THREE.Vector3();
         moveDir.x = this.inputVector.x;
-        moveDir.z = -this.inputVector.y; // 屏幕Y反转
-        
+        moveDir.z = -this.inputVector.y;
+
         if (moveDir.length() > 0.01) {
             moveDir.normalize();
             this.isMoving = true;
-            
-            // 角色朝向
             const targetAngle = Math.atan2(moveDir.x, moveDir.z);
             this.playerMesh.rotation.y = targetAngle;
         } else {
             this.isMoving = false;
         }
-        
-        // 移动
+
         const movement = moveDir.multiplyScalar(this.currentSpeed * delta);
         const newPos = this.position.clone().add(movement);
-        
-        // 碰撞检测
+
         if (!this.checkCollision(newPos)) {
             this.position.copy(newPos);
         } else {
-            // 尝试滑墙：分别检测X和Z
             const slideX = this.position.clone();
             slideX.x += movement.x;
             if (!this.checkCollision(slideX)) {
                 this.position.copy(slideX);
             }
-            
+
             const slideZ = this.position.clone();
             slideZ.z += movement.z;
             if (!this.checkCollision(slideZ)) {
                 this.position.copy(slideZ);
             }
         }
-        
-        // 更新网格位置
+
         this.playerMesh.position.x = this.position.x;
         this.playerMesh.position.z = this.position.z;
-        
-        // 手电筒跟随
+
+        if (this.fillLight) {
+            this.fillLight.position.set(this.playerMesh.position.x, 1.9, this.playerMesh.position.z);
+        }
+
         if (this.flashlightOn && this.flashlight) {
-            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.playerMesh.rotation.y);
+            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(
+                new THREE.Vector3(0, 1, 0),
+                this.playerMesh.rotation.y
+            );
             this.flashlight.position.copy(this.playerMesh.position).add(new THREE.Vector3(0, 1.0, 0));
-            this.flashlight.target.position.copy(this.playerMesh.position).add(forward.multiplyScalar(5).add(new THREE.Vector3(0, 1.0, 0)));
-            
-            // 电池消耗
+            this.flashlight.target.position.copy(this.playerMesh.position).add(
+                forward.multiplyScalar(5).add(new THREE.Vector3(0, 1.0, 0))
+            );
+
             this.battery -= delta;
             if (this.battery <= 0) {
                 this.toggleFlashlight();
                 this.battery = 0;
             }
         }
-        
-        // 脚步声计时
+
+        this.updateWalkAnimation(delta);
+
         if (this.isMoving) {
             const interval = this.isRunning ? this.footstepInterval * 0.55 : this.footstepInterval;
             this.footstepTimer += delta;
@@ -210,52 +286,80 @@ export class PlayerController {
             }
         }
     }
-    
+
+    updateWalkAnimation(delta) {
+        if (!this.visualRoot || !this.leftArm || !this.rightArm || !this.leftLeg || !this.rightLeg) return;
+
+        if (this.isMoving) {
+            this.walkCycle += delta * (this.isRunning ? 10 : 6.5);
+        }
+
+        const targetSwing = this.isMoving ? (this.isRunning ? 0.78 : 0.46) : 0;
+        const swing = Math.sin(this.walkCycle) * targetSwing;
+        const bob = Math.abs(Math.sin(this.walkCycle * 0.9)) * targetSwing * 0.08;
+        const leanTarget = this.isRunning ? 0.16 : this.isMoving ? 0.07 : 0;
+
+        this.leftArm.rotation.x = THREE.MathUtils.lerp(this.leftArm.rotation.x, swing, 0.22);
+        this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -swing, 0.22);
+        this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, -swing * 0.92, 0.22);
+        this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, swing * 0.92, 0.22);
+        this.visualRoot.position.y = THREE.MathUtils.lerp(this.visualRoot.position.y, bob, 0.2);
+        this.visualRoot.rotation.x = THREE.MathUtils.lerp(this.visualRoot.rotation.x, leanTarget, 0.14);
+
+        if (this.torso) {
+            this.torso.rotation.z = THREE.MathUtils.lerp(
+                this.torso.rotation.z,
+                this.isMoving ? Math.sin(this.walkCycle * 0.5) * targetSwing * 0.08 : 0,
+                0.14
+            );
+        }
+
+        if (this.shadowMesh) {
+            this.shadowMesh.material.opacity = this.isMoving ? 0.44 : 0.34;
+        }
+    }
+
     checkCollision(pos) {
         const levelGen = this.game.levelGenerator;
         const ts = levelGen.tileSize;
         const gx = Math.floor(pos.x / ts);
         const gz = Math.floor(pos.z / ts);
-        
-        // 边界检查
+
         if (gx < 0 || gx >= levelGen.gridSize || gz < 0 || gz >= levelGen.gridSize) return true;
-        
+
         const tile = levelGen.grid[gz]?.[gx];
         if (!tile) return true;
-        
-        // 墙块不可通行
-        if (tile.type === 5) return true; // TILE.WALL
-        
-        // 墙壁碰撞（精细检测）
+        if (tile.type === 5) return true;
+
         const localX = pos.x - gx * ts;
         const localZ = pos.z - gz * ts;
-        const margin = this.collisionRadius + 0.15; // 墙厚
-        
+        const margin = this.collisionRadius + 0.15;
+
         if (tile.walls.north && localZ < margin) return true;
         if (tile.walls.south && localZ > ts - margin) return true;
         if (tile.walls.west && localX < margin) return true;
         if (tile.walls.east && localX > ts - margin) return true;
-        
+
         return false;
     }
-    
+
     toggleFlashlight() {
         if (!this.hasFlashlight || this.battery <= 0) return;
         this.flashlightOn = !this.flashlightOn;
         if (this.flashlight) this.flashlight.visible = this.flashlightOn;
     }
-    
+
     toggleCrouch() {
         this.isCrouching = !this.isCrouching;
         if (this.playerMesh) {
             this.playerMesh.scale.y = this.isCrouching ? 0.6 : 1.0;
         }
     }
-    
+
     playFootstep() {
-        // 简单的脚步声：用 AudioContext 生成
         try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const ctx = this.game.getAudioContext();
+            if (!ctx) return;
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.connect(gain);
@@ -268,8 +372,7 @@ export class PlayerController {
             osc.stop(ctx.currentTime + 0.15);
         } catch (e) {}
     }
-    
-    // 获取玩家脚步声强度（供实体感知使用）
+
     getNoiseLevel() {
         if (this.isRunning) return 1.0;
         if (this.isMoving) return 0.5;

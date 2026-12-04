@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>后室 — Level 0</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            overflow: hidden; 
+            background: #000; 
+            font-family: 'Courier New', monospace;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        #game-canvas { 
+            display: block; 
+            width: 100vw; 
+            height: 100vh; 
+        }
+        
+        /* HUD */
+        #hud {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .bar-container {
+            width: 120px;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            margin-bottom: 6px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+        #sanity-bar { background: #C4A747; }
+        #stamina-bar { background: #6B8E6B; }
+        #battery-icon {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            color: #FFF8E1;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+            pointer-events: none;
+        }
+        #interaction-prompt {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #FFF8E1;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+            pointer-events: none;
+            text-shadow: 0 0 8px rgba(196,167,71,0.5);
+        }
+        
+        /* 理智效果覆盖层 */
+        #sanity-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 5;
+            transition: opacity 0.5s;
+        }
+        #vignette {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 4;
+            background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+        }
+        
+        /* 开始画面 */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #0a0a08;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            cursor: pointer;
+        }
+        #start-screen h1 {
+            color: #C4A747;
+            font-size: 48px;
+            letter-spacing: 12px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(196,167,71,0.3);
+        }
+        #start-screen p {
+            color: #6B5D4A;
+            font-size: 14px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+        
+        /* 笔记本 */
+        #notebook {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(10,10,8,0.95);
+            z-index: 50;
+            display: none;
+            overflow-y: auto;
+            padding: 40px;
+        }
+        #notebook h2 {
+            color: #C4A747;
+            font-size: 24px;
+            margin-bottom: 20px;
+            letter-spacing: 4px;
+        }
+        .note-entry {
+            color: #B89E3A;
+            font-size: 13px;
+            line-height: 1.8;
+            margin-bottom: 16px;
+            padding-left: 16px;
+            border-left: 2px solid #6B5D4A;
+        }
+        #notebook .close-hint {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #6B5D4A;
+            font-size: 12px;
+        }
+        
+        /* 手机虚拟摇杆 */
+        #joystick-area {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            width: 120px;
+            height: 120px;
+            z-index: 20;
+            display: none;
+        }
+        #joystick-base {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(196,167,71,0.15);
+            border: 2px solid rgba(196,167,71,0.3);
+            position: relative;
+        }
+        #joystick-thumb {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(196,167,71,0.4);
+            position: absolute;
+            top: 40px;
+            left: 40px;
+            transition: none;
+        }
+        #mobile-actions {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            display: none;
+        }
+        .mobile-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(196,167,71,0.2);
+            border: 2px solid rgba(196,167,71,0.3);
+            color: #C4A747;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 8px;
+            cursor: pointer;
+        }
+        
+        /* 昏厥效果 */
+        #faint-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #000;
+            z-index: 60;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+    
+    <div id="vignette"></div>
+    <div id="sanity-overlay"></div>
+    
+    <div id="hud">
+        <div class="bar-container" id="sanity-container" style="opacity:0">
+            <div class="bar-fill" id="sanity-bar" style="width:100%"></div>
+        </div>
+        <div class="bar-container" id="stamina-container" style="opacity:0">
+            <div class="bar-fill" id="stamina-bar" style="width:100%"></div>
+        </div>
+    </div>
+    <div id="battery-icon">🔦 100%</div>
+    <div id="interaction-prompt"></div>
+    
+    <div id="faint-overlay"></div>
+    
+    <div id="start-screen">
+        <h1>后室</h1>
+        <p>点击进入</p>
+    </div>
+    
+    <div id="notebook">
+        <h2>笔记</h2>
+        <div id="notebook-entries"></div>
+        <div class="close-hint">按 TAB 关闭</div>
+    </div>
+    
+    <div id="joystick-area">
+        <div id="joystick-base">
+            <div id="joystick-thumb"></div>
+        </div>
+    </div>
+    <div id="mobile-actions">
+        <div class="mobile-btn" id="btn-run">跑</div>
+        <div class="mobile-btn" id="btn-interact">互动</div>
+        <div class="mobile-btn" id="btn-flashlight">灯</div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

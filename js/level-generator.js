@@ -37,6 +37,7 @@ export class LevelGenerator {
         this.game = game;
         this.tileSize = 4.6; // 4.6m × 4.6m
         this.gridSize = 32;  // 32×32 网格
+        this.wallHeight = 2.8;
         this.grid = [];
         this.wallSegments = [];
         this.floorMeshes = [];
@@ -48,10 +49,13 @@ export class LevelGenerator {
         // 材质缓存
         this.materials = {};
         this.geometries = {};
+        this.textures = {};
+        this.rendered = [];
     }
     
     generate(seed) {
         this.rng = this.createRNG(seed);
+        this.clearScene();
         this.initGrid();
         this.generateWalls(); // 内部会调用 placeHandcraftedAnchors
         this.ensureConnectivity();
@@ -69,6 +73,22 @@ export class LevelGenerator {
             safeZones: this.safeZones,
             dangerZones: this.dangerZones
         };
+    }
+    
+    clearScene() {
+        for (const obj of this.rendered) {
+            this.game.scene.remove(obj);
+        }
+        this.rendered = [];
+        this.lights = [];
+        this.interactables = [];
+        this.narrativeObjects = [];
+    }
+    
+    track(object3d) {
+        this.rendered.push(object3d);
+        this.game.scene.add(object3d);
+        return object3d;
     }
     
     // ---- 确定性随机数生成器 ----
@@ -450,7 +470,7 @@ export class LevelGenerator {
         const ceilingGeos = [];
         
         const ts = this.tileSize;
-        const wallHeight = 2.8;
+        const wallHeight = this.wallHeight;
         const wallThickness = 0.15;
         
         for (let z = 0; z < this.gridSize; z++) {
@@ -495,7 +515,7 @@ export class LevelGenerator {
                 
                 // 荧光灯
                 if (tile.lightState !== 'off' || tile.type === TILE.HALL) {
-                    this.createFluorescentLight(cx, wallHeight - 0.05, cz, tile.lightState);
+                    this.createFluorescentLight(x, z, cx, wallHeight - 0.05, cz, tile.lightState);
                 }
                 
                 // 地毯污渍
@@ -514,58 +534,154 @@ export class LevelGenerator {
         if (wallGeos.length > 0) {
             const mergedWalls = mergeGeometries(wallGeos);
             const wallMesh = new THREE.Mesh(mergedWalls, this.materials.wallpaper);
-            wallMesh.receiveShadow = true;
-            wallMesh.castShadow = true;
-            this.game.scene.add(wallMesh);
+            wallMesh.receiveShadow = false;
+            wallMesh.castShadow = false;
+            this.track(wallMesh);
         }
         
         if (floorGeos.length > 0) {
             const mergedFloors = mergeGeometries(floorGeos);
             const floorMesh = new THREE.Mesh(mergedFloors, this.materials.carpet);
-            floorMesh.receiveShadow = true;
-            this.game.scene.add(floorMesh);
-        }
-        
-        if (ceilingGeos.length > 0) {
-            const mergedCeils = mergeGeometries(ceilingGeos);
-            const ceilMesh = new THREE.Mesh(mergedCeils, this.materials.ceiling);
-            this.game.scene.add(ceilMesh);
+            floorMesh.receiveShadow = false;
+            this.track(floorMesh);
         }
         
         // 环境光
-        const ambientLight = new THREE.AmbientLight(0xFFF8E1, 0.4);
-        this.game.scene.add(ambientLight);
+const ambientLight = new THREE.AmbientLight(0xA7ADB7, 0.18);
+        const ambientLight = new THREE.AmbientLight(0xA7ADB7, 0.18);
+        this.track(ambientLight);
         
         // 半球光：模拟荧光灯从天花板散射
-        const hemiLight = new THREE.HemisphereLight(0xFFF8E1, 0x6B5D4A, 0.3);
-        this.game.scene.add(hemiLight);
+const hemiLight = new THREE.HemisphereLight(0xC6CAD1, 0x26221E, 0.12);
+        const hemiLight = new THREE.HemisphereLight(0xC6CAD1, 0x26221E, 0.12);
+        this.track(hemiLight);
+        
+        const sunLight = new THREE.DirectionalLight(0xD9D4C5, 0.08);
+        sunLight.position.set(60, 90, 40);
+        this.track(sunLight);
+    }
+
+    createWallpaperTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#c7b364';
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.fillStyle = 'rgba(110, 92, 44, 0.09)';
+        for (let i = 0; i < 1400; i++) {
+            const size = 1 + Math.random() * 2;
+            ctx.fillRect(Math.random() * 256, Math.random() * 256, size, size);
+        }
+
+        ctx.strokeStyle = 'rgba(136, 119, 62, 0.18)';
+        ctx.lineWidth = 2;
+        for (let x = 32; x < 256; x += 32) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, 256);
+            ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(233, 221, 168, 0.12)';
+        ctx.lineWidth = 1;
+        for (let y = 18; y < 256; y += 26) {
+            for (let x = 16; x < 256; x += 26) {
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.anisotropy = 4;
+        return texture;
+    }
+
+    createCarpetTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#695646';
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.fillStyle = 'rgba(48, 40, 31, 0.20)';
+        for (let i = 0; i < 2600; i++) {
+            const size = 1 + Math.random() * 2;
+            ctx.fillRect(Math.random() * 256, Math.random() * 256, size, size);
+        }
+
+        ctx.fillStyle = 'rgba(122, 105, 87, 0.12)';
+        for (let i = 0; i < 900; i++) {
+            const radius = 1 + Math.random() * 3;
+            ctx.beginPath();
+            ctx.arc(Math.random() * 256, Math.random() * 256, radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.anisotropy = 4;
+        return texture;
+    }
+
+    createCeilingTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#d9d2c3';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = 'rgba(120, 112, 99, 0.06)';
+        for (let i = 0; i < 500; i++) {
+            const size = 1 + Math.random() * 2;
+            ctx.fillRect(Math.random() * 128, Math.random() * 128, size, size);
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.anisotropy = 2;
+        return texture;
     }
     
     initMaterials() {
-        this.materials.wallpaper = new THREE.MeshStandardMaterial({
-            color: COLORS.wallpaper,
-            roughness: 0.85,
-            metalness: 0.0
+        if (!this.textures.wallpaper) {
+            this.textures.wallpaper = this.createWallpaperTexture();
+            this.textures.carpet = this.createCarpetTexture();
+            this.textures.ceiling = this.createCeilingTexture();
+        }
+
+        this.materials.wallpaper = new THREE.MeshLambertMaterial({
+            color: 0xD0BF72,
+            map: this.textures.wallpaper
         });
-        this.materials.carpet = new THREE.MeshStandardMaterial({
-            color: COLORS.carpet,
-            roughness: 0.95,
-            metalness: 0.0
+        this.materials.carpet = new THREE.MeshLambertMaterial({
+            color: 0x7A6957,
+            map: this.textures.carpet
         });
-        this.materials.ceiling = new THREE.MeshStandardMaterial({
-            color: COLORS.ceiling,
-            roughness: 0.7,
-            metalness: 0.0
+        this.materials.ceiling = new THREE.MeshLambertMaterial({
+            color: 0xD8D2C4,
+            map: this.textures.ceiling
         });
         this.materials.fluorescentOn = new THREE.MeshStandardMaterial({
             color: COLORS.fluorescentOn,
             emissive: COLORS.fluorescentOn,
-            emissiveIntensity: 2.0,
-            roughness: 0.3
+            emissiveIntensity: 2.8,
+            roughness: 0.2
         });
         this.materials.fluorescentOff = new THREE.MeshStandardMaterial({
             color: COLORS.fluorescentOff,
-            roughness: 0.6
+            roughness: 0.8,
+            metalness: 0.05
         });
         this.materials.doorFrame = new THREE.MeshStandardMaterial({
             color: COLORS.doorFrame,
@@ -576,7 +692,7 @@ export class LevelGenerator {
     initGeometries() {
         const ts = this.tileSize;
         const wallThickness = 0.15;
-        const wallHeight = 2.8;
+        const wallHeight = this.wallHeight;
         
         this.geometries.floor = new THREE.PlaneGeometry(ts, ts);
         this.geometries.floor.rotateX(-Math.PI / 2);
@@ -588,32 +704,32 @@ export class LevelGenerator {
         this.geometries.wallEW = new THREE.BoxGeometry(wallThickness, wallHeight, ts);
     }
     
-    createFluorescentLight(x, y, z, state) {
+    createFluorescentLight(gx, gz, x, y, z, state) {
         // 灯管模型
         const tubeGeo = new THREE.BoxGeometry(0.8, 0.05, 0.15);
         const mat = state === 'off' ? this.materials.fluorescentOff : this.materials.fluorescentOn;
         const tube = new THREE.Mesh(tubeGeo, mat);
         tube.position.set(x, y, z);
-        this.game.scene.add(tube);
+        tube.userData.visibilityTile = { gx, gz };
+        this.track(tube);
         
         // 点光源
         if (state !== 'off') {
-            const light = new THREE.PointLight(COLORS.fluorescentOn, 2.5, 12, 1.5);
+            const light = new THREE.PointLight(COLORS.fluorescentOn, 1.8, 10, 2);
             light.position.set(x, y - 0.1, z);
-            light.castShadow = state === 'on'; // 只有稳定灯才投射阴影
-            if (light.castShadow) {
-                light.shadow.mapSize.set(256, 256);
-                light.shadow.camera.near = 0.1;
-                light.shadow.camera.far = 12;
-            }
-            this.game.scene.add(light);
+            light.castShadow = false;
+            light.visible = false;
+            this.track(light);
             
             this.lights.push({
                 light,
                 mesh: tube,
+                gx,
+                gz,
                 state,
                 flickerTimer: Math.random() * 10,
-                baseIntensity: 2.5
+                baseIntensity: 1.8,
+                isActive: false
             });
         }
     }
@@ -627,7 +743,7 @@ export class LevelGenerator {
         });
         const stain = new THREE.Mesh(geo, mat);
         stain.position.set(x + (Math.random() - 0.5) * 2, 0.01, z + (Math.random() - 0.5) * 2);
-        this.game.scene.add(stain);
+        this.track(stain);
     }
     
     createNarrativeObject(id, x, z, tileType) {
@@ -671,7 +787,7 @@ export class LevelGenerator {
                 });
                 const marker = new THREE.Mesh(markerGeo, markerMat);
                 marker.position.set(x, 0.02, z);
-                this.game.scene.add(marker);
+                this.track(marker);
             }
         }
     }

@@ -25,21 +25,37 @@ export class EntitySystem {
         
         // 渐次引入实体（理智 < 70 时开始）
         const sanity = this.game.sanitySystem.sanity;
+        const canSpawnEntities = sanity < 70;
+
+        if (canSpawnEntities && this.gameTime > 60 && !this.entitiesSpawned.echo) {
+            this.spawnEcho();
+            this.entitiesSpawned.echo = true;
+        }
+
+        if (canSpawnEntities && this.gameTime > 120 && !this.entitiesSpawned.watcher) {
+            this.spawnWatcher();
+            this.entitiesSpawned.watcher = true;
+        }
+
+        if (canSpawnEntities && this.gameTime > 180 && !this.entitiesSpawned.patroller) {
+            this.spawnPatroller();
+            this.entitiesSpawned.patroller = true;
+        }
         
         // 回声：1分钟后出现
-        if (this.gameTime > 60 && !this.entitiesSpawned.echo) {
+        if (canSpawnEntities && this.gameTime > 60 && !this.entitiesSpawned.echo) {
             this.spawnEcho();
             this.entitiesSpawned.echo = true;
         }
         
         // 注视者：2分钟后出现
-        if (this.gameTime > 120 && !this.entitiesSpawned.watcher) {
+        if (canSpawnEntities && this.gameTime > 120 && !this.entitiesSpawned.watcher) {
             this.spawnWatcher();
             this.entitiesSpawned.watcher = true;
         }
         
         // 巡逻者：3分钟后出现
-        if (this.gameTime > 180 && !this.entitiesSpawned.patroller) {
+        if (canSpawnEntities && this.gameTime > 180 && !this.entitiesSpawned.patroller) {
             this.spawnPatroller();
             this.entitiesSpawned.patroller = true;
         }
@@ -455,7 +471,8 @@ export class EntitySystem {
     
     playEntitySound(freq, volume) {
         try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const ctx = this.game.getAudioContext();
+            if (!ctx) return;
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.connect(gain);

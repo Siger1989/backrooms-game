@@ -108,6 +108,27 @@
             font-size: 14px;
             animation: pulse 2s infinite;
         }
+        #start-screen .intro {
+            max-width: 520px;
+            margin-top: 24px;
+            padding: 18px 20px;
+            border: 1px solid rgba(196,167,71,0.18);
+            background: rgba(24, 22, 16, 0.82);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+        }
+        #start-screen .intro strong {
+            display: block;
+            color: #d8c27a;
+            font-size: 13px;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+        }
+        #start-screen .intro span {
+            display: block;
+            color: #a7986d;
+            font-size: 12px;
+            line-height: 1.8;
+        }
         @keyframes pulse {
             0%, 100% { opacity: 0.4; }
             50% { opacity: 1; }
@@ -230,6 +251,11 @@
     <div id="start-screen">
         <h1>后室</h1>
         <p>点击进入</p>
+        <div class="intro">
+            <strong>试玩说明</strong>
+            <span>WASD 移动，Shift 奔跑，C 蹲下，E 互动，Tab 查看笔记。</span>
+            <span>先探索走廊和房间，维修间里可以拿到手电筒。</span>
+        </div>
     </div>
     
     <div id="notebook">
@@ -252,11 +278,11 @@
     <script type="importmap">
     {
         "imports": {
-            "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-            "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+            "three": "./vendor/three/three.module.js",
+            "three/addons/": "./vendor/three/addons/"
         }
     }
     </script>
-    <script type="module" src="js/main.js"></script>
+    <script type="module" src="js/main.js?v=20260423l"></script>
 </body>
 </html>

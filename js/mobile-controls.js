@@ -13,7 +13,8 @@ export class MobileControls {
     }
     
     init() {
-        const isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+        const ua = navigator.userAgent || '';
+        const isMobile = navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
         
         if (isMobile) {
             document.getElementById('joystick-area').style.display = 'block';

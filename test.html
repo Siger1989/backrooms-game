@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Test</title>
+    <style>body { margin: 0; overflow: hidden; background: #000; }</style>
+</head>
+<body>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        }
+    }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        
+        // 基础场景
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1810);
+        
+        // 正交相机
+        const size = 10;
+        const camera = new THREE.OrthographicCamera(-size, size, size, -size, 0.1, 200);
+        camera.position.set(16, 12, 16);
+        camera.lookAt(0, 0, 0);
+        
+        // 渲染器
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+        
+        // 灯光
+        const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambient);
+        
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(10, 20, 10);
+        scene.add(light);
+        
+        // 测试立方体
+        const geometry = new THREE.BoxGeometry(4, 4, 4);
+        const material = new THREE.MeshStandardMaterial({ color: 0xC4A747 });
+        const cube = new THREE.Mesh(geometry, material);
+        scene.add(cube);
+        
+        // 地面
+        const floorGeo = new THREE.PlaneGeometry(20, 20);
+        floorGeo.rotateX(-Math.PI / 2);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x6B5D4A });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        scene.add(floor);
+        
+        // 渲染循环
+        function animate() {
+            requestAnimationFrame(animate);
+            cube.rotation.y += 0.01;
+            renderer.render(scene, camera);
+        }
+        animate();
+        
+        console.log('Test scene loaded');
+    </script>
+</body>
+</html>
